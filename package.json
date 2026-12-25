@@ -1,0 +1,48 @@
+{
+  "name": "playroom",
+  "private": true,
+  "license": "PolyForm-Noncommercial-1.0.0",
+  "type": "module",
+  "packageManager": "pnpm@12.30.1",
+  "engines": {
+    "node": ">=22.12.0",
+    "pnpm": ">=10"
+  },
+  "scripts": {
+    "install:all": "pnpm install",
+    "dev": "pnpm --parallel --filter @playroom/server --filter @playroom/web dev",
+    "playroom": "pnpm build && pnpm start",
+    "build": "pnpm -r --if-present build",
+    "start": "cross-env NODE_ENV=production PLAYROOM_SERVE_WEB=1 pnpm --filter @playroom/server start",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "lint": "eslint .",
+    "test": "pnpm test:unit && pnpm test:integration",
+    "test:unit": "vitest run --config vitest.unit.config.ts",
+    "test:integration": "vitest run --config vitest.integration.config.ts",
+    "test:e2e": "playwright test",
+    "test:browser": "pnpm test:e2e",
+    "test:quick": "node scripts/run-suite.mjs quick",
+    "test:shake-it": "node scripts/run-suite.mjs shake-it",
+    "test:word-mischief": "node scripts/run-suite.mjs word-mischief",
+    "test:beyond-belief": "node scripts/run-suite.mjs beyond-belief",
+    "test:lost-in-doodle": "node scripts/run-suite.mjs lost-in-doodle",
+    "test:games-night": "node scripts/run-suite.mjs games-night",
+    "test:visual": "node scripts/run-suite.mjs visual",
+    "test:visual:update": "node scripts/run-suite.mjs visual-update",
+    "test:network": "node scripts/run-suite.mjs network",
+    "test:soak": "node scripts/run-suite.mjs soak",
+    "test:all": "node scripts/run-suite.mjs all"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@playwright/test": "1.66.1",
+    "cross-env": "10.1.0",
+    "eslint": "10.17.0",
+    "eslint-plugin-vue": "10.14.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.77.0",
+    "vite": "8.4.6",
+    "vitest": "5.1.2",
+    "vue-eslint-parser": "10.5.1"
+  }
+}

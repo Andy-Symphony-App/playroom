@@ -1,0 +1,26 @@
+node_modules
+dist
+coverage
+playwright-report
+test-results
+blob-report
+.DS_Store
+*.log
+.env
+.env.local
+.vite
+.turbo
+
+.env.*
+!.env.example
+
+# Household and game data stays on your machine
+data/*
+!data/.gitkeep
+
+# Generated test output and screenshots
+playtest-output/
+test-reports/
+*.bak
+*.sqlite
+*.sqlite-*

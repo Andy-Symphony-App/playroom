@@ -1,0 +1,167 @@
+import type { GameRegistration } from './types.js';
+import { defaultShakeItConfig, shakeItConfigSchema } from './config.js';
+
+export { defaultShakeItConfig, shakeItConfigSchema } from './config.js';
+export type { ShakeItConfig } from './config.js';
+export {
+  ShakeItError,
+  ShakeItMatch,
+  canTransition,
+  scoringKey,
+  SHAKE_IT_PHASES,
+  SHAKE_IT_INTRO_MS,
+  SHAKE_IT_HOWTO_MS,
+  SHAKE_IT_COUNTDOWN_MS,
+} from './engine.js';
+export type {
+  PlayerMatchStats,
+  PlayerShakeItView,
+  PublicShakeItState,
+  ReservedQuestion,
+  ShakeItMode,
+  ShakeItPhase,
+  ShakeItPlayer,
+  SoloPerformance,
+} from './engine.js';
+export { describeReservation, filterEligibleQuestions, reserveQuestions } from './select.js';
+export { submitBuzzerEvent } from './buzzer.js';
+export type { BuzzerEvent, BuzzerSource } from './buzzer.js';
+
+export const shakeItGame: GameRegistration = {
+  id: 'shake-it',
+  name: 'Shake It!',
+  description:
+    'A touchscreen quiz. Buzz in on your phone, then answer before the other players. Motion controls arrive in a later phase.',
+  category: 'quiz',
+  availability: 'available',
+  minPlayers: 1,
+  maxPlayers: 12,
+  requiredCapabilities: ['touch'],
+  configFields: [
+    { key: 'questionQuantity', label: 'Question quantity', type: 'number', min: 1, max: 30, step: 1 },
+    {
+      key: 'category',
+      label: 'Categories',
+      type: 'select',
+      options: [
+        { value: 'any', label: 'Any category' },
+        { value: 'General Knowledge', label: 'General Knowledge' },
+        { value: 'UK Geography', label: 'UK Geography' },
+        { value: 'World Geography', label: 'World Geography' },
+        { value: 'British History', label: 'British History' },
+        { value: 'World History', label: 'World History' },
+        { value: 'Music', label: 'Music' },
+        { value: 'Film', label: 'Film' },
+        { value: 'Television', label: 'Television' },
+        { value: 'Food and Drink', label: 'Food and Drink' },
+        { value: 'Science', label: 'Science' },
+        { value: 'Nature and Animals', label: 'Nature and Animals' },
+        { value: 'Space', label: 'Space' },
+        { value: 'Sport', label: 'Sport' },
+        { value: 'Technology', label: 'Technology' },
+        { value: 'Inventions', label: 'Inventions' },
+        { value: 'Language', label: 'Language' },
+        { value: 'Literature', label: 'Literature' },
+        { value: 'Art and Culture', label: 'Art and Culture' },
+        { value: 'British Culture', label: 'British Culture' },
+        { value: 'Weird and Wonderful Facts', label: 'Weird and Wonderful Facts' },
+        { value: 'Christmas and Seasonal', label: 'Christmas and Seasonal' },
+      ],
+    },
+    {
+      key: 'quizPack',
+      label: 'Quiz pack',
+      type: 'select',
+      options: [
+        { value: 'family-quiz', label: 'Family Quiz' },
+        { value: 'british-pub-quiz', label: 'British Pub Quiz' },
+        { value: 'best-of-britain', label: 'Best of Britain' },
+        { value: 'film-night', label: 'Film Night' },
+        { value: 'music-through-the-decades', label: 'Music Through the Decades' },
+        { value: '1980s-and-1990s', label: '1980s and 1990s' },
+        { value: 'food-and-drink', label: 'Food and Drink' },
+        { value: 'animal-kingdom', label: 'Animal Kingdom' },
+        { value: 'science-and-nature', label: 'Science and Nature' },
+        { value: 'weird-and-wonderful', label: 'Weird and Wonderful' },
+        { value: 'christmas-quiz', label: 'Christmas Quiz' },
+        { value: 'childrens-quiz', label: "Children's Quiz" },
+        { value: 'brain-busters', label: 'Brain Busters' },
+      ],
+    },
+    {
+      key: 'difficulty',
+      label: 'Difficulty',
+      type: 'select',
+      options: [
+        { value: 'children', label: "Children's" },
+        { value: 'easy', label: 'Easy' },
+        { value: 'medium', label: 'Medium' },
+        { value: 'mixed', label: 'Family mixed' },
+        { value: 'hard', label: 'Hard' },
+        { value: 'expert', label: 'Expert' },
+      ],
+    },
+    {
+      key: 'questionFormat',
+      label: 'Question format',
+      type: 'select',
+      options: [
+        { value: 'mixed', label: 'Mixed' },
+        { value: 'multiple', label: 'Multiple choice' },
+        { value: 'boolean', label: 'True / false' },
+      ],
+    },
+    {
+      key: 'contentProfile',
+      label: 'Content preferences',
+      type: 'select',
+      options: [
+        { value: 'all-ages', label: 'All Ages' },
+        { value: 'family-unfiltered', label: 'Family Unfiltered' },
+        { value: 'after-dark', label: 'After Dark' },
+        { value: 'custom', label: 'Custom' },
+      ],
+    },
+    { key: 'introSeconds', label: 'Question introduction duration', type: 'number', min: 1, max: 10, step: 1 },
+    { key: 'buzzerSeconds', label: 'Buzzer window duration', type: 'number', min: 3, max: 30, step: 1 },
+    { key: 'answerSeconds', label: 'Answer duration', type: 'number', min: 3, max: 30, step: 1 },
+    { key: 'pointsCorrect', label: 'Points for a correct answer', type: 'number', min: 1, max: 1000, step: 10 },
+    { key: 'incorrectPenalty', label: 'Incorrect answer penalty', type: 'number', min: 0, max: 500, step: 10 },
+    {
+      key: 'stealOnIncorrect',
+      label: 'Allow other players to buzz after a wrong answer',
+      type: 'select',
+      options: [
+        { value: 'yes', label: 'Yes' },
+        { value: 'no', label: 'No' },
+      ],
+    },
+    {
+      key: 'progression',
+      label: 'Progression',
+      type: 'select',
+      options: [
+        { value: 'automatic', label: 'Automatic' },
+        { value: 'manual', label: 'Manual' },
+      ],
+    },
+  ],
+  defaultConfig: { ...defaultShakeItConfig },
+  configSchema: shakeItConfigSchema,
+  mechanics: {
+    sharedTelevisionState: true,
+    privatePlayerState: true,
+    privateHostState: true,
+    rounds: true,
+    timers: true,
+    scores: true,
+    buzzerArbitration: true,
+    anonymousSubmissions: false,
+    privateVoting: false,
+    rotatingJudges: false,
+    playerInventories: false,
+    contentSelection: true,
+    personalisation: false,
+    reconnection: true,
+  },
+};
