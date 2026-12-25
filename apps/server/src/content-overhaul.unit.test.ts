@@ -7,7 +7,7 @@ import { PlatformServices } from './platform.js';
 
 function profile(id: string, extra: Partial<HouseholdProfile> = {}): HouseholdProfile {
   return {
-    id, name: id, nicknames: [], avatar: '🦊', kind: 'person', petSpecies: null, ageClassification: 'adult', hobbies: [],
+    id, name: id, nicknames: [], avatar: '🦊', kind: 'person', petSpecies: null, ageClassification: 'adult', pronouns: null, hobbies: [],
     personality: [], habits: [], favouriteSayings: [], runningJokes: [], customVocabulary: [], personalisationConsent: true,
     excludedTopics: [], privateNotes: '', createdAt: 1, updatedAt: 1, ...extra,
   };

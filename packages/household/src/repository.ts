@@ -19,6 +19,7 @@ function mapProfile(row: Record<string, unknown>): HouseholdProfile {
     kind: row.kind as HouseholdProfile['kind'],
     petSpecies: row.pet_species ? String(row.pet_species) : null,
     ageClassification: row.age_classification as HouseholdProfile['ageClassification'],
+    pronouns: row.pronouns === 'he' || row.pronouns === 'she' || row.pronouns === 'they' ? row.pronouns : null,
     hobbies: parseJson(String(row.hobbies_json), []),
     personality: parseJson(String(row.personality_json), []),
     habits: parseJson(String(row.habits_json), []),
@@ -63,8 +64,8 @@ export function upsertProfile(db: DatabaseSync, id: string, input: HouseholdProf
     `INSERT INTO household_profiles (
       id, name, nicknames_json, avatar, kind, pet_species, age_classification, hobbies_json, personality_json,
       habits_json, favourite_sayings_json, running_jokes_json, custom_vocabulary_json, personalisation_consent,
-      excluded_topics_json, private_notes, created_at, updated_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      excluded_topics_json, private_notes, created_at, updated_at, pronouns
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(id) DO UPDATE SET
       name = excluded.name,
       nicknames_json = excluded.nicknames_json,
@@ -81,6 +82,7 @@ export function upsertProfile(db: DatabaseSync, id: string, input: HouseholdProf
       personalisation_consent = excluded.personalisation_consent,
       excluded_topics_json = excluded.excluded_topics_json,
       private_notes = excluded.private_notes,
+      pronouns = excluded.pronouns,
       updated_at = excluded.updated_at`,
   ).run(
     id,
@@ -101,6 +103,8 @@ export function upsertProfile(db: DatabaseSync, id: string, input: HouseholdProf
     input.privateNotes ?? existing?.privateNotes ?? '',
     existing?.createdAt ?? now,
     now,
+    // Editors that predate pronouns omit the field; that must not wipe a saved value.
+    (input.pronouns === undefined ? existing?.pronouns : input.pronouns) ?? '',
   );
   return getProfile(db, id)!;
 }

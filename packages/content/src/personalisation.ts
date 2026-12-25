@@ -37,6 +37,19 @@ export interface PersonalisationContext {
 
 const PLACEHOLDER_PATTERN = /\{([a-z0-9_]+)\}/g;
 
+const PRONOUN_FORMS: Record<string, Record<'he' | 'she' | 'they', string>> = {
+  they: { he: 'he', she: 'she', they: 'they' },
+  their: { he: 'his', she: 'her', they: 'their' },
+  them: { he: 'him', she: 'her', they: 'them' },
+  theirs: { he: 'his', she: 'hers', they: 'theirs' },
+  themselves: { he: 'himself', she: 'herself', they: 'themselves' },
+};
+// Which name a pronoun refers to: the first of these that appears in the template.
+const PRONOUN_SUBJECTS = [
+  'pet', 'person', 'household_member', 'nickname', 'mother', 'father', 'brother', 'sister', 'parent', 'sibling',
+  'partner', 'owner', 'person1',
+];
+
 function placeholdersIn(template: string): string[] {
   return [...template.matchAll(PLACEHOLDER_PATTERN)].map((match) => match[1] ?? '');
 }
@@ -214,12 +227,25 @@ export function resolveTemplate(
 
   const required = placeholdersIn(template.template);
   const resolved: Record<string, string> = {};
-  for (const placeholder of required) {
+  const isPronoun = (placeholder: string) => placeholder in PRONOUN_FORMS;
+  for (const placeholder of required.filter((entry) => !isPronoun(entry))) {
     const value = resolvePlaceholder(placeholder, template.id, context);
     if (!value) {
       return null;
     }
     resolved[placeholder] = value;
+  }
+  for (const placeholder of required.filter(isPronoun)) {
+    // Pronouns follow the template's main subject; with no pronouns recorded the wording stays neutral.
+    const subjectName = PRONOUN_SUBJECTS.map((entry) => resolved[entry]).find(Boolean);
+    if (!subjectName) {
+      return null;
+    }
+    const lowered = subjectName.toLowerCase();
+    const profile = context.profiles.find(
+      (entry) => entry.name.toLowerCase() === lowered || entry.nicknames.some((nickname) => nickname.toLowerCase() === lowered),
+    );
+    resolved[placeholder] = PRONOUN_FORMS[placeholder]![profile?.pronouns ?? 'they']!;
   }
 
   const text = template.template.replace(PLACEHOLDER_PATTERN, (_, key: string) => resolved[key] ?? `{${key}}`);
@@ -264,7 +290,7 @@ export const builtinPromptTemplates: PromptTemplate[] = [
   },
   {
     id: 'starter-prompt-3',
-    template: 'Write an apology from {pet} for something they did in the garden.',
+    template: 'Write an apology from {pet} for something {they} did in the garden.',
     contentRating: 'all-ages',
     tags: ['personalised-humour'],
   },

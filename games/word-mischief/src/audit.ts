@@ -14,6 +14,7 @@ export interface PromptAuditResult {
 export const KNOWN_PLACEHOLDERS = new Set([
   'player', 'household_member', 'pet', 'owner', 'parent', 'sibling', 'partner', 'person', 'nickname', 'mother',
   'father', 'brother', 'sister', 'person1', 'person2', 'hobby', 'habit', 'running_joke', 'custom_vocabulary',
+  'they', 'their', 'them', 'theirs', 'themselves',
 ]);
 
 const RATING_ORDER: Record<ContentRating, number> = { 'all-ages': 0, 'family-unfiltered': 1, 'after-dark': 2 };

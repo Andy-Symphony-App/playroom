@@ -309,6 +309,7 @@ describe('personalisation and content filters', () => {
     kind: 'person' as const,
     petSpecies: null,
     ageClassification: 'adult' as const,
+    pronouns: null,
     hobbies: ['baking'],
     personality: [],
     habits: [],

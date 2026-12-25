@@ -104,4 +104,27 @@ describe('household engine', () => {
     expect(listProfiles(database.db)[0]?.name).toBe('Alex');
     database.close();
   });
+
+  it('stores pronouns, and an edit that omits them keeps the saved value', () => {
+    const database = openDatabase(':memory:');
+    const base = { name: 'Dad', avatar: '🦊', kind: 'person' as const, ageClassification: 'adult' as const };
+    expect(upsertProfile(database.db, 'dad', base).pronouns).toBeNull();
+    expect(upsertProfile(database.db, 'dad', { ...base, pronouns: 'he' }).pronouns).toBe('he');
+    expect(upsertProfile(database.db, 'dad', { ...base, nicknames: ['Pops'] }).pronouns).toBe('he');
+    expect(upsertProfile(database.db, 'dad', { ...base, pronouns: null }).pronouns).toBeNull();
+    database.close();
+  });
+
+  it('resolves pet owners in both directions', () => {
+    const database = openDatabase(':memory:');
+    const owner = upsertProfile(database.db, 'andy', { name: 'Andy', avatar: '🦊', kind: 'person' });
+    const dog = upsertProfile(database.db, 'tucker', { name: 'Tucker', avatar: '🐶', kind: 'pet', petSpecies: 'golden retriever' });
+    addRelationship(database.db, { id: 'a', fromProfileId: dog.id, toProfileId: owner.id, type: 'owned-pet', label: null });
+    addRelationship(database.db, { id: 'b', fromProfileId: owner.id, toProfileId: dog.id, type: 'pet-owner', label: null });
+    const profiles = listProfiles(database.db);
+    const relationships = listRelationships(database.db);
+    expect(resolveRelationshipPlaceholder('owner', dog, profiles, relationships)?.name).toBe('Andy');
+    expect(resolveRelationshipPlaceholder('pet', owner, profiles, relationships)?.name).toBe('Tucker');
+    database.close();
+  });
 });

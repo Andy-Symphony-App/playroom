@@ -479,9 +479,9 @@ export const starterPackItems: ContentItem[] = [
     attribution: 'Playroom original starter pack',
     license: 'Playroom original',
     payload: {
-      prompt: 'Write an apology from {pet} for something they did in the garden.',
+      prompt: 'Write an apology from {pet} for something {they} did in the garden.',
     },
-    hashParts: ['creative-writing-prompt', 'Write an apology from {pet} for something they did in the garden.'],
+    hashParts: ['creative-writing-prompt', 'Write an apology from {pet} for something {they} did in the garden.'],
   }),
   item({
     id: 'starter-prompt-4',

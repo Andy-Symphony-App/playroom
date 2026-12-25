@@ -13,6 +13,8 @@ export interface HouseholdProfile {
   kind: HouseholdKind;
   petSpecies: string | null;
   ageClassification: AgeClassification;
+  /** How prompts refer to this profile. Null means unspecified, so wording stays neutral. */
+  pronouns: Pronouns | null;
   hobbies: string[];
   personality: string[];
   habits: string[];
@@ -35,6 +37,8 @@ export interface PublicHouseholdProfile {
   petSpecies: string | null;
 }
 
+export type Pronouns = 'he' | 'she' | 'they';
+
 export interface HouseholdRelationship {
   id: string;
   fromProfileId: string;
@@ -51,6 +55,7 @@ export interface HouseholdProfileInput {
   kind: HouseholdKind;
   petSpecies?: string | null;
   ageClassification?: AgeClassification;
+  pronouns?: Pronouns | null;
   hobbies?: string[];
   personality?: string[];
   habits?: string[];

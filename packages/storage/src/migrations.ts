@@ -193,4 +193,10 @@ export const migrations: Migration[] = [
       );
     `,
   },
+  {
+    id: '006_household_pronouns',
+    sql: `
+      ALTER TABLE household_profiles ADD COLUMN pronouns TEXT NOT NULL DEFAULT '';
+    `,
+  },
 ];
