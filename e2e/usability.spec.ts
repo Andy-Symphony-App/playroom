@@ -86,10 +86,17 @@ for (const [device, viewport] of Object.entries(PHONES)) {
     const writingCanvas = (await phone.locator('.message').boundingBox())!;
     const writingBank = (await phone.locator('.bank').boundingBox())!;
     const phoneLayout = viewport.width < 768 || viewport.height <= 540;
-    expect(writingCanvas.height).toBeLessThanOrEqual(phoneLayout ? 90 : 280);
-    if (!phoneLayout) expect(writingCanvas.height).toBeGreaterThanOrEqual(140);
-    expect(writingBank.height).toBeGreaterThan(writingCanvas.height);
-    // Every private tile, connector, and punctuation mark should be visible without scrolling the bank.
+    if (viewport.width / viewport.height >= 1.3) {
+      // Landscape puts the page and the word bank side by side.
+      expect(writingBank.x).toBeGreaterThanOrEqual(writingCanvas.x + writingCanvas.width - 2);
+      expect(writingCanvas.height).toBeGreaterThanOrEqual(140);
+    } else {
+      expect(writingCanvas.height).toBeLessThanOrEqual(phoneLayout ? 200 : 280);
+      expect(writingCanvas.height).toBeGreaterThanOrEqual(phoneLayout ? 80 : 140);
+      expect(writingBank.height).toBeGreaterThan(writingCanvas.height);
+    }
+    await expect(phone.locator('.bank .cutout').filter({ hasText: /^[.,!?']$/ })).toHaveCount(0);
+    // Every private tile and connector should be visible without scrolling the bank.
     expect(
       await phone.locator('.bank').evaluate((bank) => {
         const box = bank.getBoundingClientRect();

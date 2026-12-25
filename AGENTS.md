@@ -6,7 +6,7 @@ Playroom is a local-only multiplayer platform. The server is authoritative for s
 
 ## Current phase
 
-Phase 7 adds Lost in Doodle. Everyone uses the player URL. The first registered player becomes the host. Solo and multiplayer Shake It! remain playable. Word Mischief supports solo, two-player creative, and competitive play. Beyond Belief supports solo and two-player practice, plus a three-to-twelve-player panel game. Lost in Doodle supports solo creative practice and a three-to-twelve-player party game.
+Phase 7 adds Lost in Doodle. Everyone uses the player URL. The first registered player becomes the host. Solo and multiplayer Shake It! remain playable. Word Mischief supports solo play and voted multiplayer rounds from two players. Beyond Belief supports solo and two-player practice, plus a three-to-twelve-player panel game. Lost in Doodle supports solo creative practice and a three-to-twelve-player party game.
 
 - hosting is an extra server-authorised permission on a normal player identity
 - the host uses the same player interface, with Host Controls shown separately during play

@@ -53,7 +53,7 @@ export default defineConfig({
   projects: [
     {
       name: 'tv-1080p',
-      testMatch: /(tv|game|network|operator|join|word-mischief|shake-it|beyond-belief|lost-in-doodle|games-night|resilience|test-lab|usability)\.spec\.ts/,
+      testMatch: /(tv|game|network|operator|join|word-mischief|word-mischief-builder|shake-it|beyond-belief|lost-in-doodle|games-night|resilience|test-lab|usability)\.spec\.ts/,
       use: { ...devices['Desktop Chrome'], viewport: { width: 1920, height: 1080 } },
     },
     {

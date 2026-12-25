@@ -119,7 +119,7 @@ export interface PlayerWordMischiefView {
   canWrite: boolean;
   canVote: boolean;
   voted: boolean;
-  voteOptions: Array<{ id: string; text: string }>;
+  voteOptions: Array<{ id: string; text: string; mine: boolean }>;
   score: number;
   questionId: string | null;
 }
@@ -138,6 +138,7 @@ export class WordMischiefMatch {
   private readonly players: Map<string, WordMischiefPlayer>;
   private readonly now: () => number;
   private readonly preferences: ContentPreferences;
+  private readonly vocabularyPreferences: ContentPreferences;
   private readonly householdNames: string[];
   private readonly customVocabulary: string[];
   private readonly seed: string;
@@ -165,6 +166,8 @@ export class WordMischiefMatch {
     options: {
       now?: () => number;
       preferences: ContentPreferences;
+      /** Word tiles may be rated independently of prompts; defaults to the prompt preferences. */
+      vocabularyPreferences?: ContentPreferences;
       householdNames?: string[];
       customVocabulary?: string[];
       seed: string;
@@ -175,6 +178,7 @@ export class WordMischiefMatch {
     this.players = new Map(players.map((player) => [player.id, { ...player }]));
     this.now = options.now ?? Date.now;
     this.preferences = options.preferences;
+    this.vocabularyPreferences = options.vocabularyPreferences ?? options.preferences;
     this.householdNames = options.householdNames ?? [];
     this.customVocabulary = options.customVocabulary ?? [];
     this.seed = options.seed;
@@ -291,10 +295,12 @@ export class WordMischiefMatch {
         roundId: `${this.currentPrompt()?.id ?? 'round'}-redraw-${state.redrawsLeft}`,
         seed: this.seed,
         allowance: this.config.wordAllowance,
-        preferences: this.preferences,
+        preferences: this.vocabularyPreferences,
         householdNames: this.householdNames,
         customVocabulary: this.customVocabulary,
         promptText: this.currentPrompt()?.text,
+        format: this.currentPrompt()?.format,
+        themes: this.currentPrompt()?.themes,
       },
       random,
     );
@@ -324,8 +330,8 @@ export class WordMischiefMatch {
     if (this.phase !== 'voting') {
       throw new WordMischiefError('INVALID_PHASE', 'Voting is closed.');
     }
-    if (this.mode !== 'competitive') {
-      throw new WordMischiefError('NOT_COMPETITIVE', 'This round is not competitive.');
+    if (!this.votingOpen()) {
+      throw new WordMischiefError('NOT_COMPETITIVE', 'Voting needs at least two answers.');
     }
     const player = this.players.get(playerId);
     const state = this.roundState.get(playerId);
@@ -339,7 +345,7 @@ export class WordMischiefMatch {
     if (!submission) {
       throw new WordMischiefError('UNKNOWN_SUBMISSION', 'That submission is not in this round.');
     }
-    if (submission.playerId === playerId) {
+    if (submission.playerId === playerId && !this.selfVoteAllowed()) {
       throw new WordMischiefError('SELF_VOTE', 'Players cannot vote for their own submission.');
     }
     state.voteSubmissionId = submissionId;
@@ -350,7 +356,7 @@ export class WordMischiefMatch {
 
   getPublicState(): PublicWordMischiefState {
     const revealAuthors = this.phase === 'author-reveal' || this.phase === 'round-score' || this.phase === 'leaderboard' || this.phase === 'complete';
-    const showVotes = revealAuthors && this.mode === 'competitive' && this.submissions.length >= 2;
+    const showVotes = revealAuthors && this.votingOpen();
     const presented = this.presentedSubmissions();
     return {
       gameId: 'word-mischief',
@@ -381,7 +387,7 @@ export class WordMischiefMatch {
       currentSubmissionIndex: this.phase === 'reveal' ? this.currentSubmissionIndex : null,
       submissionCount: this.submissions.length,
       roundWinnerIds: revealAuthors ? [...this.roundWinnerIds] : [],
-      competitive: this.mode === 'competitive' && this.submissions.length >= 2,
+      competitive: this.votingOpen(),
       audioCue: this.audioCue,
       audioVolume: this.audioVolume,
       audioMuted: this.audioMuted,
@@ -416,13 +422,13 @@ export class WordMischiefMatch {
       submitted: Boolean(state?.submitted),
       redrawsLeft: state?.redrawsLeft ?? 0,
       canWrite: writing && this.phase !== 'paused' && !state?.submitted,
-      canVote: this.phase === 'voting' && this.mode === 'competitive' && this.submissions.length >= 2 && !state?.voteSubmissionId,
+      canVote: this.phase === 'voting' && this.votingOpen() && Boolean(state) && !state?.voteSubmissionId,
       voted: Boolean(state?.voteSubmissionId),
       voteOptions:
         this.phase === 'voting'
           ? this.presentedSubmissions()
-              .filter((submission) => submission.playerId !== playerId)
-              .map((submission) => ({ id: submission.id, text: submission.text }))
+              .filter((submission) => this.selfVoteAllowed() || submission.playerId !== playerId)
+              .map((submission) => ({ id: submission.id, text: submission.text, mine: submission.playerId === playerId }))
           : [],
       score: this.scores[playerId] ?? 0,
       questionId: this.currentPrompt()?.id ?? null,
@@ -497,10 +503,12 @@ export class WordMischiefMatch {
             roundId: prompt?.id ?? `round-${this.roundIndex}`,
             seed: this.seed,
             allowance: this.config.wordAllowance,
-            preferences: this.preferences,
+            preferences: this.vocabularyPreferences,
             householdNames: this.householdNames,
             customVocabulary: this.customVocabulary,
             promptText: prompt?.text,
+            format: prompt?.format,
+            themes: prompt?.themes,
           },
           random,
         ),
@@ -555,7 +563,7 @@ export class WordMischiefMatch {
       this.audioCue = { id: this.cueSerial, name: 'reveal' };
       return;
     }
-    if (this.mode === 'competitive' && this.submissions.length >= 2) {
+    if (this.votingOpen()) {
       this.enterPhase('voting', this.config.votingSeconds * 1000, 'voting');
       return;
     }
@@ -690,12 +698,26 @@ export class WordMischiefMatch {
   }
 
   private allEligibleVoted(): boolean {
-    if (this.mode !== 'competitive' || this.submissions.length < 2) {
+    if (!this.votingOpen()) {
       return true;
     }
     return [...this.players.values()]
       .filter((player) => player.connected)
-      .every((player) => Boolean(this.roundState.get(player.id)?.voteSubmissionId) || !this.submissions.some((submission) => submission.playerId !== player.id));
+      .every(
+        (player) =>
+          Boolean(this.roundState.get(player.id)?.voteSubmissionId) ||
+          (!this.selfVoteAllowed() && !this.submissions.some((submission) => submission.playerId !== player.id)),
+      );
+  }
+
+  /** Every multiplayer round with at least two answers ends with a favourite-answer vote. */
+  private votingOpen(): boolean {
+    return this.mode !== 'solo' && this.submissions.length >= 2;
+  }
+
+  /** With two players, banning self-votes would force each vote, so own answers are allowed and a split is a tie. */
+  private selfVoteAllowed(): boolean {
+    return this.mode === 'creative';
   }
 
   private voteCount(submissionId: string): number {

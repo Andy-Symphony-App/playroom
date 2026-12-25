@@ -31,7 +31,8 @@
     "test:visual:update": "node scripts/run-suite.mjs visual-update",
     "test:network": "node scripts/run-suite.mjs network",
     "test:soak": "node scripts/run-suite.mjs soak",
-    "test:all": "node scripts/run-suite.mjs all"
+    "test:all": "node scripts/run-suite.mjs all",
+    "export:word-mischief": "pnpm --filter @playroom/server exec tsx ../../scripts/export-word-mischief.ts"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

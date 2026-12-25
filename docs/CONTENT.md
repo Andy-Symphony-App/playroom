@@ -19,7 +19,7 @@ Type-specific Zod schemas validate:
 
 ## Starter pack
 
-An original Playroom pack is seeded on start so development and tests can run offline. Missing starter items are inserted without replacing household or imported content. Legacy starter trivia is reclassified once; later operator edits and review decisions survive restart. The Shake It! source bank contains 525 original rows plus the earlier starter trivia; duplicate rows may be omitted by SQLite. Approval is an editorial designation, not proof of independent source verification. Word Mischief seeds 176 generic prompts and 70 personalisable templates, plus the built-in vocabulary list.
+An original Playroom pack is seeded on start so development and tests can run offline. Missing starter items are inserted without replacing household or imported content. Legacy starter trivia is reclassified once; later operator edits and review decisions survive restart. The Shake It! source bank contains 525 original rows plus the earlier starter trivia; duplicate rows may be omitted by SQLite. Approval is an editorial designation, not proof of independent source verification. Word Mischief seeds 144 one-line generic prompts and 63 personalisable templates (`wm2-` IDs), plus the built-in vocabulary list. Older Playroom-provided Word Mischief prompts are disabled on start, not deleted.
 
 Each trivia item has a review status: pending, approved, flagged, or disabled. Normal games use approved items only. Difficulty is one of children, easy, medium, hard, or expert. Family mixed quizzes exclude children and expert unless the host selects them.
 

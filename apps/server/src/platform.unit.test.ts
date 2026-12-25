@@ -1,5 +1,8 @@
 import { defaultWordMischiefConfig, listEligiblePrompts } from '@playroom/word-mischief';
-import { getContentItem, seedStarterPack, updateContentItem } from '@playroom/content';
+import { getContentItem, insertContentItem, seedStarterPack, updateContentItem } from '@playroom/content';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { PlatformServices } from './platform.js';
 
@@ -44,6 +47,53 @@ describe('gameplay content readiness', () => {
       expect(platform.matchingCount(config, [])).toBe(original.length - 1);
     } finally {
       platform.close();
+    }
+  });
+
+  it('retires the old Word Mischief library without deleting it or touching operator prompts', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'playroom-wm-'));
+    const path = join(dir, 'playroom.sqlite');
+    const legacy = (id: string, provider: string) => ({
+      id,
+      contentType: 'creative-writing-prompt' as const,
+      category: 'Word Mischief',
+      difficulty: null,
+      language: 'en',
+      regionalRelevance: 'uk',
+      contentRating: 'all-ages' as const,
+      tags: [],
+      provider,
+      attribution: 'test',
+      license: 'test',
+      enabled: true,
+      flagged: false,
+      usageCount: 3,
+      lastPlayedAt: null,
+      dedupeHash: `legacy:${id}`,
+      reviewStatus: 'approved' as const,
+      quizTags: [],
+      payload: { prompt: 'Write the menu for a restaurant that only serves invisible soup.' },
+    });
+    try {
+      const first = new PlatformServices(path, dir);
+      insertContentItem(first.db, legacy('wm-generic-1', 'playroom'), null);
+      insertContentItem(first.db, legacy('wm-house-favourite', 'operator'), null);
+      first.close();
+
+      const second = new PlatformServices(path, dir);
+      try {
+        expect(getContentItem(second.db, 'wm-generic-1')).toMatchObject({ enabled: false, usageCount: 3 });
+        expect(getContentItem(second.db, 'starter-prompt-1')?.enabled).toBe(false);
+        expect(getContentItem(second.db, 'wm-house-favourite')?.enabled).toBe(true);
+        const config = { ...defaultWordMischiefConfig, personalisation: 'off' as const };
+        const eligible = listEligiblePrompts(second.wordMischiefPromptContext(config, [], 'test'));
+        expect(eligible.length).toBeGreaterThanOrEqual(75);
+        expect(eligible.filter((prompt) => prompt.id.startsWith('wm3-')).length).toBe(eligible.length - 1);
+      } finally {
+        second.close();
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
     }
   });
 

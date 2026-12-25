@@ -31,6 +31,8 @@ export interface PersonalisationContext {
   preferences: ContentPreferences;
   customVocabulary: string[];
   skippedIds?: string[];
+  /** Varies which household member a template picks; without it the choice is stable per template. */
+  seed?: string;
 }
 
 const PLACEHOLDER_PATTERN = /\{([a-z0-9_]+)\}/g;
@@ -63,16 +65,17 @@ function resolvePlaceholder(
   templateId: string,
   context: PersonalisationContext,
 ): string | null {
+  const key = context.seed ? `${templateId}:${context.seed}` : templateId;
   const people = consentingPeople(context.profiles).sort((a, b) => a.id.localeCompare(b.id));
   const pets = consentingPets(context.profiles).sort((a, b) => a.id.localeCompare(b.id));
-  const subject = pickDeterministic(people, `${templateId}:subject`);
-  const pet = pickDeterministic(pets, `${templateId}:pet`);
+  const subject = pickDeterministic(people, `${key}:subject`);
+  const pet = pickDeterministic(pets, `${key}:pet`);
 
   switch (placeholder) {
     case 'player':
       return pickDeterministic(
         [...context.players].sort((a, b) => a.displayName.localeCompare(b.displayName)),
-        `${templateId}:player`,
+        `${key}:player`,
       )?.displayName ?? null;
     case 'household_member':
       return subject?.name ?? null;
@@ -97,8 +100,12 @@ function resolvePlaceholder(
       return subject?.nicknames[0] ?? subject?.name ?? null;
     case 'mother':
     case 'father': {
+      // Households often have profiles literally named Mum and Dad with no relationship labels.
+      const named = people.find((profile) =>
+        placeholder === 'mother' ? /^(mum|mom|mother|mam|mummy)$/i.test(profile.name.trim()) : /^(dad|father|daddy)$/i.test(profile.name.trim()),
+      );
       if (!subject) {
-        return null;
+        return named?.name ?? null;
       }
       const parents = context.profiles.filter((profile) =>
         context.relationships.some(
@@ -116,7 +123,7 @@ function resolvePlaceholder(
         const label = relationship?.label?.toLowerCase() ?? '';
         return placeholder === 'mother' ? /mum|mom|mother|mam/.test(label) : /dad|father|pa\b/.test(label);
       });
-      return (labelled ?? (parents.length === 1 ? parents[0] : null))?.name ?? null;
+      return (labelled ?? (parents.length === 1 ? parents[0] : null) ?? named)?.name ?? null;
     }
     case 'brother':
     case 'sister': {
@@ -143,13 +150,13 @@ function resolvePlaceholder(
     }
     case 'person1': {
       const people = consentingPeople(context.profiles).sort((a, b) => a.id.localeCompare(b.id));
-      return pickDeterministic(people, `${templateId}:person1`)?.name ?? null;
+      return pickDeterministic(people, `${key}:person1`)?.name ?? null;
     }
     case 'person2': {
       const people = consentingPeople(context.profiles).sort((a, b) => a.id.localeCompare(b.id));
-      const first = pickDeterministic(people, `${templateId}:person1`);
+      const first = pickDeterministic(people, `${key}:person1`);
       const rest = people.filter((person) => person.id !== first?.id);
-      return pickDeterministic(rest, `${templateId}:person2`)?.name ?? null;
+      return pickDeterministic(rest, `${key}:person2`)?.name ?? null;
     }
     case 'hobby':
       return subject?.hobbies[0] ?? null;

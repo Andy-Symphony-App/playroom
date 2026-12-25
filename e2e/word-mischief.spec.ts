@@ -27,7 +27,7 @@ test('one player can finish solo Word Mischief and rematch without rejoining', a
   await host.close();
 });
 
-test('a participating host can finish a two-player creative game', async ({ browser, page }) => {
+test('two players vote for a favourite at the end of the round', async ({ browser, page }) => {
   await resetPlayroomSession(page);
   const screen = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
   await screen.goto('/screen');
@@ -48,7 +48,16 @@ test('a participating host can finish a two-player creative game', async ({ brow
   await submitSimpleMessage(host);
   await submitSimpleMessage(player);
   await expect(screen.getByText('Anonymous message')).toBeVisible({ timeout: 20000 });
-  await expect(screen.getByText('Creative play')).toBeVisible({ timeout: 30000 });
+  await expect(screen.getByText('Choose a favourite')).toBeVisible({ timeout: 30000 });
+  for (const voter of [host, player]) {
+    await expect(voter.locator('.vote')).toHaveCount(2);
+    await expect(voter.locator('.vote .mine')).toHaveCount(1);
+    await voter.locator('.vote').filter({ has: voter.locator('.mine') }).click();
+    await voter.getByRole('button', { name: 'Cast Vote' }).click();
+  }
+  await expect(screen.getByText('Authors and scores')).toBeVisible({ timeout: 20000 });
+  await expect(screen.getByText('share the round')).toBeVisible();
+  await expect(host.getByRole('button', { name: 'Return to Menu' })).toBeVisible({ timeout: 30000 });
   await host.getByRole('button', { name: 'Return to Menu' }).click();
   await expect(screen.getByText('Choose a Game')).toBeVisible();
 

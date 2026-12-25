@@ -13,6 +13,7 @@ export const wordMischiefConfigSchema = z.object({
   progression: z.enum(['automatic', 'manual']),
   promptRestriction: z.enum(['any', 'generic', 'personalised']),
   promptCategory: z.string().min(1).default('any'),
+  vocabularyProfile: z.enum(['match', 'all-ages', 'family-unfiltered', 'after-dark']).default('match'),
 });
 
 export type WordMischiefConfig = z.infer<typeof wordMischiefConfigSchema>;
@@ -30,6 +31,7 @@ export const defaultWordMischiefConfig: WordMischiefConfig = {
   progression: 'manual',
   promptRestriction: 'any',
   promptCategory: 'any',
+  vocabularyProfile: 'match',
 };
 
 export const WORD_MISCHIEF_PRESETS = {

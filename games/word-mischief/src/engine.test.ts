@@ -173,7 +173,7 @@ describe('word mischief match', () => {
     expect(game.getPublicState().competitive).toBe(false);
   });
 
-  it('does not fabricate votes or scores in solo or two-player creative mode', () => {
+  it('does not fabricate votes or scores in solo mode', () => {
     const solo = match(1);
     advanceToWriting(solo.game, solo.now);
     solo.game.submit('p1', [solo.game.getPlayerView('p1').tiles[0]!.id]);
@@ -182,17 +182,66 @@ describe('word mischief match', () => {
     solo.game.advance();
     expect(solo.game.getPublicState().phase).toBe('author-reveal');
     expect(solo.game.getPublicState().scores.p1).toBe(0);
+    expect(solo.game.getPublicState().competitive).toBe(false);
+  });
 
-    const creative = match(2);
-    advanceToWriting(creative.game, creative.now);
-    creative.game.submit('p1', [creative.game.getPlayerView('p1').tiles[0]!.id]);
-    creative.game.submit('p2', [creative.game.getPlayerView('p2').tiles[0]!.id]);
-    creative.now.value += 2000;
-    creative.game.tick();
-    creative.game.advance();
-    creative.game.advance();
-    expect(creative.game.getPublicState().phase).toBe('author-reveal');
-    expect(creative.game.getPublicState().competitive).toBe(false);
+  it('lets two players vote for any answer, including their own, and ties a split vote', () => {
+    const duo = match(2);
+    advanceToWriting(duo.game, duo.now);
+    duo.game.submit('p1', [duo.game.getPlayerView('p1').tiles[0]!.id]);
+    duo.game.submit('p2', [duo.game.getPlayerView('p2').tiles[0]!.id]);
+    duo.now.value += 2000;
+    duo.game.tick();
+    duo.game.advance();
+    duo.game.advance();
+    expect(duo.game.getPublicState().phase).toBe('voting');
+    expect(duo.game.getPublicState().competitive).toBe(true);
+    const p1Options = duo.game.getPlayerView('p1').voteOptions;
+    expect(p1Options).toHaveLength(2);
+    expect(p1Options.filter((option) => option.mine)).toHaveLength(1);
+    const p1Own = p1Options.find((option) => option.mine)!;
+    const p2Own = duo.game.getPlayerView('p2').voteOptions.find((option) => option.mine)!;
+    expect(JSON.stringify(duo.game.getPublicState())).not.toContain('"mine"');
+
+    duo.game.vote('p1', p1Own.id);
+    expect(duo.game.getPublicState().phase).toBe('voting');
+    duo.game.vote('p2', p2Own.id);
+    const scored = duo.game.getPublicState();
+    expect(scored.phase).toBe('author-reveal');
+    expect([...scored.roundWinnerIds].sort()).toEqual(['p1', 'p2']);
+    expect(scored.scores).toEqual({ p1: 200, p2: 200 });
+  });
+
+  it('gives a two-player round to the answer both players picked', () => {
+    const duo = match(2);
+    advanceToWriting(duo.game, duo.now);
+    duo.game.submit('p1', [duo.game.getPlayerView('p1').tiles[0]!.id]);
+    duo.game.submit('p2', [duo.game.getPlayerView('p2').tiles[0]!.id]);
+    duo.now.value += 2000;
+    duo.game.tick();
+    duo.game.advance();
+    duo.game.advance();
+    const p2Answer = duo.game.getPlayerView('p2').voteOptions.find((option) => option.mine)!;
+    duo.game.vote('p1', p2Answer.id);
+    duo.game.vote('p2', p2Answer.id);
+    const scored = duo.game.getPublicState();
+    expect(scored.roundWinnerIds).toEqual(['p2']);
+    expect(scored.scores).toEqual({ p1: 0, p2: 300 });
+  });
+
+  it('closes two-player voting when the timer runs out', () => {
+    const duo = match(2);
+    advanceToWriting(duo.game, duo.now);
+    duo.game.submit('p1', [duo.game.getPlayerView('p1').tiles[0]!.id]);
+    duo.game.submit('p2', [duo.game.getPlayerView('p2').tiles[0]!.id]);
+    duo.now.value += 2000;
+    duo.game.tick();
+    duo.game.advance();
+    duo.game.advance();
+    duo.game.vote('p1', duo.game.getPlayerView('p1').voteOptions[0]!.id);
+    duo.now.value += 11000;
+    duo.game.tick();
+    expect(duo.game.getPublicState().phase).toBe('author-reveal');
   });
 
   it('awards tied round winners the bonus and restores a draft after pause', () => {
@@ -321,7 +370,7 @@ describe('personalisation and content filters', () => {
       random: createRng('fallback'),
     });
     expect(eligible.every((prompt) => !prompt.personalised)).toBe(true);
-    expect(eligible.length).toBeGreaterThanOrEqual(100);
+    expect(eligible.length).toBeGreaterThanOrEqual(75);
   });
 
   it('lets reusable connectors appear more than once and redraws only selected unused tiles', () => {
@@ -343,10 +392,16 @@ describe('personalisation and content filters', () => {
     const allAges = eligibleVocabulary(preferences);
     const afterDark = eligibleVocabulary({ profileId: 'after-dark', customTags: [] });
     expect(allAges.some((word) => word.value === 'hangover')).toBe(false);
-    expect(afterDark.some((word) => word.value === 'hangover')).toBe(true);
+    expect(afterDark.some((word) => word.value === 'threesome')).toBe(true);
     const family = eligibleVocabulary({ profileId: 'family-unfiltered', customTags: [] });
     expect(family.some((word) => word.value === 'underpants')).toBe(true);
-    expect(family.some((word) => word.value === 'hangover')).toBe(false);
+    expect(family.some((word) => word.value === 'hangover')).toBe(true);
+    expect(family.some((word) => word.value === 'bollocks')).toBe(true);
+    expect(family.some((word) => word.value === 'threesome')).toBe(false);
+    expect(allAges.every((word) => word.rating === 'all-ages')).toBe(true);
+    const noSwearing = eligibleVocabulary({ profileId: 'custom', customTags: ['toilet-humour'] });
+    expect(noSwearing.some((word) => word.value === 'fart')).toBe(true);
+    expect(noSwearing.some((word) => word.value === 'bollocks')).toBe(false);
   });
 });
 

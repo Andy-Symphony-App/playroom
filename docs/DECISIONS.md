@@ -1,5 +1,21 @@
 # Decisions
 
+## 2026-12-25 — Every multiplayer Word Mischief round ends with a favourite vote
+
+Any round with two or more players and at least two answers opens voting after the reveal. From three players a ballot still excludes your own answer. With two players, banning self-votes would force each vote, so both answers are on the ballot, your own is marked "Yours", and a split vote is a tie that gives both players the winner bonus. Solo play has no vote or score. The public `competitive` flag now means "this round was voted on". The `mine` marker is only sent on that player's private ballot.
+
+## 2026-12-25 — Word Mischief prompts are one-line setups
+
+Players build answers from about sixty word tiles, so prompts must be answerable in a single line. They are short comic setups such as "The dog's one-line resignation letter", not briefs to write a letter, story, or menu. The library was rewritten under new `wm2-` IDs. On start the server disables, but never deletes, Playroom-provided `wm-` and `starter-prompt-` creative prompts that are no longer in the library, so usage history survives and operator-written prompts are untouched. A content audit test enforces length, wording, grammar, categories, and allowed placeholders.
+
+## 2026-12-25 — Personalised prompts rotate household members per game
+
+Word Mischief passes the game seed to template personalisation, so a template such as "Why {household_member} has been banned from the garden centre" picks a different consenting family member in different games. Without a seed, other games keep the previous stable choice. Word banks shuffle household names and always deal any name the prompt mentions.
+
+## 2026-12-25 — Word Mischief builder has no punctuation tiles, zooms, scrolls, and supports landscape
+
+The word bank no longer deals punctuation. The engine still accepts punctuation IDs from older saved drafts. Players can zoom the words from 80% to 180%, and the choice is remembered on that device. The canvas scrolls when a message grows beyond it, and newly added words scroll into view. In landscape the canvas and the word bank sit side by side and scroll independently. Phones keep a taller canvas than before, between about 96 and 200 pixels.
+
 ## 2026-12-25 — The Lost in Doodle gallery counts as a finished game
 
 The gallery has no deadline, so the server reports it, and the awards results, as host-paced phases. The server accepts Return to Menu, Play Again, and a new start from the gallery, matching the buttons the phones already show. The gallery is saved when it opens, so leaving from it keeps any private save.
@@ -14,7 +30,7 @@ Control+Shift+E or Command+Shift+E asks the server to leave the current game and
 
 ## 2026-12-25 — Word Mischief phones keep a compact canvas so every tile is visible
 
-On phones the writing canvas stays a short strip and the word bank uses the remaining height, with smaller tiles on shorter screens, so the private words, connectors, and punctuation can all be seen at once. iPads keep a larger canvas. Dragging onto the canvas, rearranging, and dragging off to remove still work the same way.
+Superseded in part by the zoom, scroll, and landscape decision above. On phones the writing canvas stays a short strip and the word bank uses the remaining height, with smaller tiles on shorter screens, so the private words and connectors can all be seen at once. iPads keep a larger canvas. Dragging onto the canvas, rearranging, and dragging off to remove still work the same way.
 
 ## 2026-12-25 — Word Mischief phone builder is a drag-and-drop canvas
 
@@ -142,7 +158,7 @@ Phones open Playroom over plain HTTP on the LAN address. That origin is not a se
 
 ## 2026-12-24 — Word Mischief is the second playable game
 
-Word Mischief is an original Playroom party game. The server owns prompts, private word banks, drafts, anonymous submissions, votes, and scores. Solo and two-player games stay creative. Competitive voting needs at least three players at match start. Lost for Words remains coming soon.
+Word Mischief is an original Playroom party game. The server owns prompts, private word banks, drafts, anonymous submissions, votes, and scores. Solo games stay creative. Voting rules were revised on 2026-12-25: every multiplayer round now ends with a favourite vote. Lost for Words remains coming soon.
 
 ## 2026-12-24 — Phase 5.3 difficulty labels are editorial estimates
 
@@ -178,4 +194,4 @@ Playwright scrolls elements into view before clicking, so a passing click proves
 
 ## 2026-12-24 — Ballots follow the anonymous reveal order
 
-Word Mischief shuffles submissions before assigning ballot IDs and uses the same order on TV and on private ballots. This prevents either the ordering or the IDs from revealing join order. A ballot still excludes the player's own message.
+Word Mischief shuffles submissions before assigning ballot IDs and uses the same order on TV and on private ballots. This prevents either the ordering or the IDs from revealing join order. From three players a ballot still excludes the player's own message.

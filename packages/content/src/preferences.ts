@@ -12,6 +12,7 @@ const PROFILE_TAGS: Record<Exclude<ContentProfileId, 'custom'>, ContentTag[]> = 
     'strong-language',
     'toilet-humour',
     'mild-innuendo',
+    'alcohol',
     'embarrassment',
     'roasting',
     'personalised-humour',

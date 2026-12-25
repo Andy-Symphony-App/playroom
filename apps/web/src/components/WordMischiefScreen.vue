@@ -46,6 +46,13 @@ const position = computed(() => (game.value?.currentSubmissionIndex ?? 0) + 1);
 const hostName = computed(() => players.value.find((player) => player.isHost)?.displayName ?? 'The host');
 const manual = computed(() => game.value?.progression === 'manual');
 const crowded = computed(() => (game.value?.submissions?.length ?? 0) > 6);
+const roundHeading = computed(() => {
+  const count = game.value?.submissions?.length ?? 0;
+  if (count === 0) return 'No messages this time';
+  if (game.value?.mode === 'solo') return count === 1 ? 'Your message' : 'Your messages';
+  if (count === 1) return 'Only one message this round';
+  return 'No clear favourite';
+});
 const creativeComplete = computed(() => game.value?.phase === 'complete' && game.value.competitive !== true);
 const winningSubmissions = computed(() =>
   (game.value?.submissions ?? []).filter(
@@ -95,10 +102,11 @@ onUnmounted(() => {
     <div v-else-if="displayPhase === 'howto'" class="hero">
       <p class="eyebrow">How to play</p>
       <h1>Build a message</h1>
-      <ol>
-        <li>Read the prompt on the television.</li>
-        <li>Drag your private word tiles onto the page to write a reply.</li>
-        <li>Watch each anonymous message, then vote if the round is competitive.</li>
+      <p class="lede howto-lede">Everyone gets the same prompt and their own secret words.</p>
+      <ol class="howto-steps">
+        <li><strong>Read</strong><span>the prompt on the television</span></li>
+        <li><strong>Write</strong><span>drag your private word tiles onto your phone to build a reply</span></li>
+        <li><strong>Vote</strong><span>watch each anonymous message, then pick your favourite</span></li>
       </ol>
     </div>
     <div v-else-if="displayPhase === 'round-intro'" class="hero">
@@ -146,9 +154,10 @@ onUnmounted(() => {
       </div>
     </div>
     <div v-else-if="displayPhase === 'author-reveal' || displayPhase === 'round-score'" class="hero">
-      <p class="eyebrow">{{ game.competitive ? 'Authors and scores' : 'The messages' }}</p>
+      <p class="eyebrow">Round {{ game.roundNumber }} of {{ game.roundCount }} · {{ game.competitive ? 'Authors and scores' : 'The messages' }}</p>
       <h1 v-if="winners.length">{{ winners.join(' and ') }} {{ winners.length > 1 ? 'share the round' : 'wins the round' }}</h1>
-      <h1 v-else>{{ game.competitive ? 'Round complete' : 'Creative round complete' }}</h1>
+      <h1 v-else>{{ roundHeading }}</h1>
+      <p v-if="!winners.length" class="reveal-prompt">{{ game.prompt }}</p>
       <div class="stack">
         <article v-for="submission in game.submissions ?? []" :key="submission.id">
           <p>{{ submission.text }}</p>
@@ -233,7 +242,61 @@ h1 {
   overflow-wrap: anywhere;
 }
 .lede, ol { font-size: min(2.6vw, 4.6vh); }
-ol { text-align: left; margin: 0; display: grid; gap: 1.6vh; }
+ol { margin: 0; }
+.howto-lede { max-width: 28ch; color: #5a5348; font-style: italic; }
+.howto-steps {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 2.4vw;
+  width: min(92vw, 1500px);
+  counter-reset: step;
+  text-align: center;
+}
+.howto-steps li {
+  counter-increment: step;
+  display: grid;
+  align-content: start;
+  justify-items: center;
+  gap: 1.2vh;
+  padding: 4.6vh 1.8vw 3vh;
+  background: #fffdf6;
+  border: 2px solid #b9ad94;
+  box-shadow: 8px 10px 0 rgba(43, 42, 40, 0.18);
+  line-height: 1.25;
+  font-size: min(2.2vw, 3.8vh);
+  position: relative;
+}
+.howto-steps li:nth-child(odd) { rotate: -0.7deg; }
+.howto-steps li:nth-child(even) { rotate: 0.6deg; }
+.howto-steps li::before {
+  content: counter(step);
+  position: absolute;
+  top: 0;
+  left: 50%;
+  translate: -50% -50%;
+  display: grid;
+  place-items: center;
+  width: 1.9em;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #8c2323;
+  color: #fff8ea;
+  font-family: Impact, sans-serif;
+  font-size: min(2.6vw, 4.4vh);
+}
+.howto-steps strong {
+  font-size: min(3.4vw, 6vh);
+  line-height: 1;
+  color: #8c2323;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+.howto-steps span { max-width: 18ch; }
+@media (max-aspect-ratio: 1/1) {
+  .howto-steps { grid-template-columns: 1fr; }
+}
 .prompt { max-width: 24ch; font-size: min(5vw, 9vh); }
 .card, .message-card {
   background: #fffdf6;

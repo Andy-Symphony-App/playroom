@@ -190,7 +190,49 @@ describe('Word Mischief integration', () => {
     expect((await selfVote).code).toBe('SELF_VOTE');
   }, 40000);
 
-  it('lets a linked child profile start After Dark and rematches without rejoining', async () => {
+  it('ends a two-player round with both players voting for a favourite', async () => {
+    const url = await start();
+    const host = await join(url, 'Host');
+    const second = await join(url, 'Bea');
+    await configure(host.socket);
+    const writing = await startWriting(host.socket, host.socket);
+    expect(writing.gameplay?.mode).toBe('creative');
+    type View = { tiles?: Array<{ id: string }>; questionId: string | null; phase?: string; voteOptions?: Array<{ id: string; mine?: boolean }> } | null;
+    const latest = new Map<string, View>();
+    for (const player of [host, second]) {
+      player.socket.on(ServerEvents.gamePrivate, (view: View) => latest.set(player.creds.playerId, view));
+    }
+    for (const player of [host, second]) {
+      const view = await new Promise<NonNullable<View>>((resolve) => {
+        const check = (payload: View) => {
+          if (payload?.phase === 'writing' && payload.tiles?.length) {
+            player.socket.off(ServerEvents.gamePrivate, check);
+            resolve(payload);
+          }
+        };
+        player.socket.on(ServerEvents.gamePrivate, check);
+        player.socket.emit(ClientEvents.gameDraft, { roundId: writing.gameplay?.questionId, tileIds: [] });
+      });
+      player.socket.emit(ClientEvents.gameSubmit, { roundId: view.questionId, tileIds: [view.tiles![0]!.id] });
+    }
+    await waitForState(host.socket, (state) => state.gameplay?.phase === 'reveal');
+    const voting = waitForState(host.socket, (state) => state.gameplay?.phase === 'voting');
+    host.socket.emit(ClientEvents.hostCommand, { type: 'game.advance' });
+    host.socket.emit(ClientEvents.hostCommand, { type: 'game.advance' });
+    const votingState = await voting;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    const hostOptions = latest.get(host.creds.playerId)?.voteOptions ?? [];
+    expect(hostOptions).toHaveLength(2);
+    const hostAnswer = hostOptions.find((option) => option.mine)!;
+    const scored = waitForState(host.socket, (state) => state.gameplay?.phase === 'author-reveal');
+    host.socket.emit(ClientEvents.gameVote, { roundId: votingState.gameplay?.questionId, submissionId: hostAnswer.id });
+    second.socket.emit(ClientEvents.gameVote, { roundId: votingState.gameplay?.questionId, submissionId: hostAnswer.id });
+    const result = await scored;
+    expect(result.gameplay?.scores[host.creds.playerId]).toBe(300);
+    expect(result.gameplay?.scores[second.creds.playerId]).toBe(0);
+  }, 40000);
+
+  it('refuses After Dark for a linked child profile, then plays All Ages and rematches without rejoining', async () => {
     const url = await start();
     const created = await fetch(`${url}/api/operator/household/profiles`, {
       method: 'POST',
@@ -206,15 +248,16 @@ describe('Word Mischief integration', () => {
     const profile = (await created.json()) as { id: string };
     const host = await join(url, 'Sam', profile.id);
     await configure(host.socket, { contentProfile: 'after-dark' });
-    const afterDark = await startWriting(host.socket, host.socket);
-    expect(afterDark.gameplay?.phase).toBe('writing');
-    host.socket.emit(ClientEvents.hostCommand, { type: 'game.abort' });
-    await waitForState(host.socket, (state) => state.gameplay?.phase === 'aborted');
-    const menu = waitForState(host.socket, (state) => state.screen === 'main-menu');
-    host.socket.emit(ClientEvents.hostCommand, { type: 'game.return-menu' });
-    await menu;
+    const refused = once<{ code: string; message: string }>(host.socket, ServerEvents.error);
+    host.socket.emit(ClientEvents.hostCommand, { type: 'game.start' });
+    expect(await refused).toMatchObject({ code: 'AGE_RESTRICTED', message: expect.stringMatching(/child profile/) });
 
-    await configure(host.socket, { contentProfile: 'all-ages' });
+    await configure(host.socket, { contentProfile: 'all-ages', vocabularyProfile: 'family-unfiltered' });
+    const wordsRefused = once<{ code: string }>(host.socket, ServerEvents.error);
+    host.socket.emit(ClientEvents.hostCommand, { type: 'game.start' });
+    expect((await wordsRefused).code).toBe('AGE_RESTRICTED');
+
+    await configure(host.socket, { contentProfile: 'all-ages', vocabularyProfile: 'match' });
     const writing = await startWriting(host.socket, host.socket);
     const view = once<{ tiles: Array<{ id: string }>; questionId: string | null }>(host.socket, ServerEvents.gamePrivate);
     host.socket.emit(ClientEvents.gameDraft, { roundId: writing.gameplay?.questionId, tileIds: [] });

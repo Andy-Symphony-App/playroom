@@ -1,13 +1,15 @@
 import type { ContentPreferences } from '@playroom/content';
-import { contentAllowed } from '@playroom/content';
+import { allowedTags, maxRating } from '@playroom/content';
+import { answerLengthFor, type ResponseFormat, type VocabularyTheme } from './prompts.js';
+import { pickMany, shuffleInPlace } from './rng.js';
 import {
   allocationMixFor,
+  AUXILIARY_VERBS,
   WORD_MISCHIEF_VOCABULARY,
   type VocabularyWord,
   type WordCategory,
   type WordRating,
 } from './vocabulary.js';
-import { pickMany } from './rng.js';
 
 export interface WordTile {
   id: string;
@@ -21,9 +23,12 @@ export interface AllocationInput {
   seed: string;
   allowance: number;
   preferences: ContentPreferences;
+  /** Household names, hobbies, habits, and pet words from consenting profiles only. */
   householdNames: string[];
   customVocabulary: string[];
   promptText?: string | undefined;
+  format?: ResponseFormat | undefined;
+  themes?: VocabularyTheme[] | undefined;
 }
 
 const RATING_ORDER: Record<WordRating, number> = {
@@ -32,101 +37,116 @@ const RATING_ORDER: Record<WordRating, number> = {
   'after-dark': 2,
 };
 
-function maxRating(preferences: ContentPreferences): WordRating {
-  if (preferences.profileId === 'custom') {
-    return preferences.customTags.includes('explicit-sexual') ? 'after-dark' : 'family-unfiltered';
-  }
-  return preferences.profileId;
-}
+const AUXILIARIES = new Set(AUXILIARY_VERBS);
+const REPLACEABLE: ReadonlySet<string> = new Set(['noun', 'adjective', 'unusual', 'phrase']);
 
 export function eligibleVocabulary(preferences: ContentPreferences): VocabularyWord[] {
-  const allowed = maxRating(preferences);
+  const ceiling = RATING_ORDER[maxRating(preferences)];
+  const allowed = new Set(allowedTags(preferences));
   return WORD_MISCHIEF_VOCABULARY.filter((word) => {
-    if (RATING_ORDER[word.rating] > RATING_ORDER[allowed]) {
-      return false;
-    }
-    if (preferences.profileId === 'all-ages') {
-      return word.rating === 'all-ages';
-    }
-    return contentAllowed(
-      {
-        id: word.value,
-        contentType: 'word-tile',
-        category: 'Word Mischief',
-        difficulty: null,
-        language: 'en',
-        regionalRelevance: 'uk',
-        contentRating: word.rating,
-        tags: word.rating === 'all-ages' ? [] : word.rating === 'family-unfiltered' ? ['toilet-humour'] : ['alcohol'],
-        provider: 'playroom',
-        attribution: 'Playroom',
-        license: 'Playroom original',
-        enabled: true,
-        flagged: false,
-        usageCount: 0,
-        lastPlayedAt: null,
-        dedupeHash: word.value,
-        reviewStatus: 'approved',
-        quizTags: [],
-        payload: { tiles: [word.value], theme: word.category },
-      },
-      preferences,
-    ) || word.rating === 'all-ages';
+    if (RATING_ORDER[word.rating] > ceiling) return false;
+    if (preferences.profileId === 'all-ages') return word.rating === 'all-ages';
+    return word.tags.every((tag) => allowed.has(tag));
   });
 }
 
 export function allocateWordBank(input: AllocationInput, random: () => number): WordTile[] {
-  const mix = allocationMixFor(input.allowance);
+  const length = answerLengthFor(input.format);
+  const mix = allocationMixFor(input.allowance, length);
   const eligible = eligibleVocabulary(input.preferences);
   const tiles: WordTile[] = [];
+  const protectedIndexes = new Set<number>();
   let serial = 0;
   const nextId = () => {
     serial += 1;
     return `${input.roundId}:${input.playerId}:${serial}`;
   };
+  const dealt = () => new Set(tiles.map((tile) => tile.value.toLowerCase()));
 
   for (const [category, count] of Object.entries(mix) as Array<[WordCategory, number]>) {
-    const pool = eligible.filter((word) => word.category === category);
+    const pool = eligible.filter((word) => word.category === category && word.rating === 'all-ages');
     const fallback = eligible.filter((word) => word.category === 'noun');
-    const chosen = pickMany(pool.length > 0 ? pool : fallback, count, random);
+    let chosen: VocabularyWord[];
+    if (category === 'verb') {
+      const auxiliaries = pool.filter((word) => AUXILIARIES.has(word.value));
+      const actions = pool.filter((word) => !AUXILIARIES.has(word.value));
+      const auxCount = length === 'long' ? Math.min(6, count) : length === 'medium' ? Math.min(3, count) : 0;
+      chosen = [...pickMany(auxiliaries, auxCount, random), ...pickMany(actions, count - auxCount, random)];
+    } else {
+      chosen = pickMany(pool.length > 0 ? pool : fallback, count, random);
+    }
     for (const word of chosen) {
       tiles.push({ id: nextId(), value: word.value, category: word.category });
     }
   }
 
-  const extras = [
-    ...input.householdNames.map((value) => ({ value, category: 'household' as const })),
-    ...input.customVocabulary.map((value) => ({ value, category: 'custom' as const })),
-  ].filter((entry) => entry.value.trim().length > 0);
+  // Replaceable slots are taken from the back so grammar tiles stay intact.
+  const replace = (word: { value: string; category: WordTile['category'] }): boolean => {
+    for (let index = tiles.length - 1; index >= 0; index -= 1) {
+      if (protectedIndexes.has(index) || !REPLACEABLE.has(tiles[index]!.category)) continue;
+      tiles[index] = { id: nextId(), value: word.value, category: word.category };
+      protectedIndexes.add(index);
+      return true;
+    }
+    return false;
+  };
+  const scale = input.allowance / 65;
 
+  const promptLower = input.promptText?.toLowerCase() ?? '';
+  const candidates = shuffleInPlace(
+    [
+      ...input.householdNames.map((value) => ({ value, category: 'household' as const })),
+      ...input.customVocabulary.map((value) => ({ value, category: 'custom' as const })),
+    ].filter((entry) => entry.value.trim().length > 0),
+    random,
+  );
+  const mentioned = (value: string) => value.trim().length > 1 && promptLower.includes(value.toLowerCase());
+  const extras = [...candidates.filter((entry) => mentioned(entry.value)), ...candidates.filter((entry) => !mentioned(entry.value))];
   const householdSlots = extras.length > 0 ? Math.min(7, extras.length, Math.max(1, Math.floor(input.allowance / 10))) : 0;
-  for (let index = 0; index < householdSlots; index += 1) {
-    const extra = extras[index % extras.length]!;
-    const replaceAt = tiles.findIndex(
-      (tile, tileIndex) =>
-        tileIndex >= tiles.length - householdSlots - 2 && (tile.category === 'noun' || tile.category === 'unusual' || tile.category === 'phrase'),
+  for (const extra of extras.slice(0, householdSlots)) {
+    if (dealt().has(extra.value.toLowerCase())) continue;
+    replace(extra);
+  }
+
+  const themes = new Set(input.themes ?? []);
+  if (themes.size > 0) {
+    const themed = shuffleInPlace(
+      eligible.filter((word) => word.rating === 'all-ages' && word.themes.some((theme) => themes.has(theme))),
+      random,
     );
-    const fallbackAt = tiles.findIndex((tile) => tile.category === 'noun' || tile.category === 'unusual');
-    const target = replaceAt >= 0 ? replaceAt : fallbackAt;
-    if (target >= 0) {
-      tiles[target] = { id: nextId(), value: extra.value, category: extra.category };
+    let wanted = Math.round((length === 'short' ? 9 : 6) * scale);
+    for (const word of themed) {
+      if (wanted <= 0) break;
+      if (dealt().has(word.value.toLowerCase())) continue;
+      if (replace(word)) wanted -= 1;
     }
   }
 
-  if (input.promptText) {
-    const promptWords = input.promptText
-      .toLowerCase()
-      .split(/[^a-z]+/)
-      .filter((word) => word.length > 3);
+  // Rude words only when the vocabulary rating allows them; themed ones first.
+  const rude = eligible.filter((word) => word.rating !== 'all-ages');
+  if (rude.length > 0) {
+    const ordered = [
+      ...shuffleInPlace(rude.filter((word) => word.themes.some((theme) => themes.has(theme))), random),
+      ...shuffleInPlace(rude.filter((word) => !word.themes.some((theme) => themes.has(theme))), random),
+    ];
+    let wanted = Math.round((length === 'short' ? 7 : 5) * scale);
+    for (const word of ordered) {
+      if (wanted <= 0) break;
+      if (dealt().has(word.value.toLowerCase())) continue;
+      if (replace(word)) wanted -= 1;
+    }
+  }
+
+  if (promptLower) {
+    const promptWords = promptLower.split(/[^a-z]+/).filter((word) => word.length > 3);
     const relevant = eligible.filter(
-      (word) => promptWords.some((promptWord) => word.value.toLowerCase().includes(promptWord) || promptWord.includes(word.value.toLowerCase())),
+      (word) =>
+        word.rating === 'all-ages' &&
+        promptWords.some((promptWord) => word.value.toLowerCase().includes(promptWord) || promptWord.includes(word.value.toLowerCase())),
     );
     if (relevant.length > 0) {
       const chosen = relevant[Math.floor(random() * relevant.length)]!;
-      const replaceAt = tiles.findIndex((tile) => tile.category === 'noun' || tile.category === 'adjective');
-      if (replaceAt >= 0 && !tiles.some((tile) => tile.value === chosen.value)) {
-        tiles[replaceAt] = { id: nextId(), value: chosen.value, category: chosen.category };
-      }
+      if (!dealt().has(chosen.value.toLowerCase())) replace(chosen);
     }
   }
 
@@ -141,6 +161,7 @@ export function isReusableConnector(tileId: string): boolean {
   return tileId.startsWith('connector:');
 }
 
+/** Kept so drafts saved before punctuation was removed from the bank still assemble. */
 export const PUNCTUATION_TILES = ['.', ',', '!', '?', "'"] as const;
 
 export function assembleMessage(tiles: Array<{ value: string; category?: string }>): string {

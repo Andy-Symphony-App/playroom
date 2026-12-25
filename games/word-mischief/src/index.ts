@@ -1,3 +1,4 @@
+import { WORD_MISCHIEF_CATEGORIES } from '@playroom/shared';
 import type { GameRegistration } from './types.js';
 import { defaultWordMischiefConfig, wordMischiefConfigSchema } from './config.js';
 
@@ -17,22 +18,28 @@ export type {
 } from './engine.js';
 export { allocateWordBank, assembleMessage, eligibleVocabulary, PUNCTUATION_TILES } from './allocate.js';
 export type { WordTile } from './allocate.js';
-export { listEligiblePrompts, reservePrompts } from './select.js';
+export { listEligiblePrompts, reservePrompts, SHORT_ANSWER_SHARE } from './select.js';
+export { auditWordMischiefPrompt, customWordAllowed, detectPromptTags, isSexualPersonalised } from './audit.js';
+export type { PromptAuditIssue, PromptAuditResult } from './audit.js';
 export type { ReservedPrompt } from './select.js';
 export {
   GENERIC_PROMPT_COUNT,
   TEMPLATE_PROMPT_COUNT,
   WORD_MISCHIEF_GENERIC_PROMPTS,
   WORD_MISCHIEF_TEMPLATES,
+  WORD_MISCHIEF_LIBRARY,
+  answerLengthFor,
 } from './prompts.js';
-export { REUSABLE_CONNECTORS, VOCABULARY_COUNT, WORD_MISCHIEF_VOCABULARY } from './vocabulary.js';
+export type { WordMischiefPrompt, ResponseFormat, AnswerLength, VocabularyTheme } from './prompts.js';
+export { ALLOCATION_MIXES, REUSABLE_CONNECTORS, VOCABULARY_COUNT, WORD_MISCHIEF_VOCABULARY } from './vocabulary.js';
+export type { VocabularyWord, WordRating } from './vocabulary.js';
 export { createRng } from './rng.js';
 
 export const wordMischiefGame: GameRegistration = {
   id: 'word-mischief',
   name: 'Word Mischief',
   description:
-    'Build a ridiculous message from private word tiles, then enjoy anonymous reveals. Three or more players vote for a favourite.',
+    'Build a ridiculous message from private word tiles, then enjoy anonymous reveals. From two players, everyone votes for a favourite.',
   category: 'party',
   availability: 'available',
   minPlayers: 1,
@@ -61,6 +68,17 @@ export const wordMischiefGame: GameRegistration = {
         { value: 'off', label: 'Off' },
       ],
     },
+    {
+      key: 'vocabularyProfile',
+      label: 'Word bank rating',
+      type: 'select',
+      options: [
+        { value: 'match', label: 'Match content profile' },
+        { value: 'all-ages', label: 'All Ages words' },
+        { value: 'family-unfiltered', label: 'Family Unfiltered words' },
+        { value: 'after-dark', label: 'After Dark words' },
+      ],
+    },
     { key: 'wordAllowance', label: 'Word allowance', type: 'number', min: 45, max: 75, step: 1 },
     {
       key: 'promptCategory',
@@ -68,22 +86,7 @@ export const wordMischiefGame: GameRegistration = {
       type: 'select',
       options: [
         { value: 'any', label: 'Any category' },
-        { value: 'Family Disasters', label: 'Family Disasters' },
-        { value: 'Pets Behaving Badly', label: 'Pets Behaving Badly' },
-        { value: 'Ridiculous News Reports', label: 'Ridiculous News Reports' },
-        { value: 'Terrible Reviews', label: 'Terrible Reviews' },
-        { value: 'Apology Letters', label: 'Apology Letters' },
-        { value: 'Questionable Excuses', label: 'Questionable Excuses' },
-        { value: 'Complaint Letters', label: 'Complaint Letters' },
-        { value: 'Warning Labels', label: 'Warning Labels' },
-        { value: 'Family Habits', label: 'Family Habits' },
-        { value: 'Dating Profiles', label: 'Dating Profiles' },
-        { value: 'Job Applications', label: 'Job Applications' },
-        { value: 'Christmas Chaos', label: 'Christmas Chaos' },
-        { value: 'Toilet Humour', label: 'Toilet Humour' },
-        { value: 'Everyday Nonsense', label: 'Everyday Nonsense' },
-        { value: 'Fictional Accusations', label: 'Fictional Accusations' },
-        { value: 'Absurd Announcements', label: 'Absurd Announcements' },
+        ...WORD_MISCHIEF_CATEGORIES.map((category) => ({ value: category, label: category })),
       ],
     },
     { key: 'redrawAllowance', label: 'Redraw allowance', type: 'number', min: 0, max: 5, step: 1 },

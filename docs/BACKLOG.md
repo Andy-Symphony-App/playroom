@@ -5,7 +5,8 @@
 - Review the Phase 7 Lost in Doodle game
 - Playtest Lost in Doodle drawing, Apple Pencil input, and comic export on a physical iPhone and iPad
 - Review the Phase 6 Beyond Belief game
-- Playtest the Word Mischief drag-and-drop canvas on a physical iPhone and iPad
+- Playtest the Word Mischief drag-and-drop canvas, zoom, canvas scrolling, and landscape layout on a physical iPhone and iPad
+- Review the rewritten Word Mischief prompts in real games and flag any that fall flat
 - Review flagged quiz questions, Word Mischief prompts, and Beyond Belief rounds in the operator queue
 - Playtest Beyond Belief dossiers and review source accuracy and difficulty; assess household anecdotes only with explicit consent
 - Add more verified Beyond Belief rounds toward the original target of 30

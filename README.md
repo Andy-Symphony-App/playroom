@@ -20,7 +20,7 @@ Everything runs on your own computer. There are no accounts and nothing is uploa
 
 ## About
 
-This repository currently implements Phase 0 through Phase 7, with Phase 8 started. Everyone joins from the player URL. The first registered player becomes the host. Shake It! supports solo and multiplayer play, quiz packs, and a family mixed difficulty. Word Mischief supports solo, two-player creative, and competitive play. Beyond Belief supports solo and two-player practice, plus a three-to-twelve-player panel game. Lost in Doodle supports solo creative practice and a three-to-twelve-player party game.
+This repository currently implements Phase 0 through Phase 7, with Phase 8 started. Everyone joins from the player URL. The first registered player becomes the host. Shake It! supports solo and multiplayer play, quiz packs, and a family mixed difficulty. Word Mischief supports solo play and voted multiplayer rounds from two players. Beyond Belief supports solo and two-player practice, plus a three-to-twelve-player panel game. Lost in Doodle supports solo creative practice and a three-to-twelve-player party game.
 
 ## Requirements
 
@@ -86,7 +86,7 @@ Phones must use the advertised LAN address, not `127.0.0.1`. Playroom selects a 
 4. Confirm the automatically selected LAN address in Settings, or choose another interface if phones will use a different network.
 5. Launch Playroom and move that window to the TV.
 6. Invite everyone from the television QR. The first player to join becomes the host and also plays.
-7. The host opens Shake It!, Word Mischief, Beyond Belief, or Lost in Doodle, uses Play Now or custom settings, and starts from the lobby. Shake It! uses Solo or Multiplayer. Word Mischief uses Solo, Creative, or Competitive. Beyond Belief uses practice for one or two players and a panel game from three players. Lost in Doodle uses solo practice for one player and a party game from three players.
+7. The host opens Shake It!, Word Mischief, Beyond Belief, or Lost in Doodle, uses Play Now or custom settings, and starts from the lobby. Shake It! uses Solo or Multiplayer. Word Mischief uses Solo, or a voted multiplayer game from two players. Beyond Belief uses practice for one or two players and a panel game from three players. Lost in Doodle uses solo practice for one player and a party game from three players.
 
 ## Current limits
 

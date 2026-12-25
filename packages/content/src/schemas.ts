@@ -44,6 +44,12 @@ export const triviaQuestionPayloadSchema = z.object({
 export const creativeWritingPayloadSchema = z.object({
   prompt: z.string().min(1),
   promptCategory: z.string().optional(),
+  responseFormat: z.string().optional(),
+  answerLength: z.enum(['short', 'medium', 'long']).optional(),
+  vocabularyThemes: z.array(z.string()).optional(),
+  topics: z.array(z.string()).optional(),
+  editorialSource: z.enum(['editor-supplied', 'playroom-draft']).optional(),
+  playtested: z.boolean().optional(),
 });
 
 export const drawingPromptPayloadSchema = z.object({

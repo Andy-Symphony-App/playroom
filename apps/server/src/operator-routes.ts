@@ -194,6 +194,8 @@ export function registerOperatorRoutes(
 
   app.get('/api/operator/quiz-packs', async () => ({ packs: input.platform.quizPackAvailability() }));
 
+  app.get('/api/operator/word-mischief/review', async () => input.platform.wordMischiefReview());
+
   app.get('/api/operator/word-bank-preview', async () => ({ tiles: input.platform.sampleWordBank() }));
 
   app.get('/api/operator/content/export', async () => input.platform.exportLibrary());

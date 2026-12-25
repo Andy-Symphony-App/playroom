@@ -40,7 +40,7 @@ import {
   type ContentQuery,
   type ImportProgress,
 } from '@playroom/content';
-import { allocateWordBank, createRng, listEligiblePrompts, wordMischiefConfigSchema, WORD_MISCHIEF_GENERIC_PROMPTS, WORD_MISCHIEF_TEMPLATES, type WordMischiefConfig } from '@playroom/word-mischief';
+import { allocateWordBank, auditWordMischiefPrompt, createRng, customWordAllowed, detectPromptTags, listEligiblePrompts, wordMischiefConfigSchema, WORD_MISCHIEF_GENERIC_PROMPTS, WORD_MISCHIEF_TEMPLATES, type ResponseFormat, type VocabularyTheme, type WordMischiefConfig } from '@playroom/word-mischief';
 import { createRng as createDoodleRng, doodleConfigSchema, listEligibleDoodlePrompts, LOST_IN_DOODLE_PROMPTS, type DoodleConfig } from '@playroom/lost-in-doodle';
 import type { PublicDoodleStory } from '@playroom/shared';
 import {
@@ -363,8 +363,15 @@ export class PlatformServices {
     }).flatMap((item) => {
       const prompt = item.payload.prompt;
       if (typeof prompt !== 'string' || !prompt.trim()) return [];
-      const category = typeof item.payload.promptCategory === 'string' ? item.payload.promptCategory : item.category;
-      return [{ id: item.id, prompt, tags: item.tags, contentRating: item.contentRating, category, personalised: prompt.includes('{') }];
+      const payload = item.payload;
+      const category = typeof payload.promptCategory === 'string' ? payload.promptCategory : item.category;
+      const strings = (value: unknown) => (Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string') : []);
+      return [{
+        id: item.id, prompt, tags: item.tags, contentRating: item.contentRating, category, personalised: prompt.includes('{'),
+        ...(typeof payload.responseFormat === 'string' ? { format: payload.responseFormat as ResponseFormat } : {}),
+        ...(strings(payload.vocabularyThemes).length ? { vocabularyThemes: strings(payload.vocabularyThemes) as VocabularyTheme[] } : {}),
+        ...(strings(payload.topics).length ? { topics: strings(payload.topics) } : {}),
+      }];
     });
     return {
       config, preferences, players, profiles, libraryPrompts,
@@ -372,16 +379,37 @@ export class PlatformServices {
       customPrompts: listCustomPrompts(this.db),
       customVocabulary: personal ? listVocabulary(this.db)
         .filter((entry) => entry.householdProfileId === null || consentingIds.has(entry.householdProfileId))
-        .map((entry) => entry.term) : [],
+        .map((entry) => entry.term)
+        .filter((term) => customWordAllowed(term, preferences)) : [],
       usedIds: this.usedPromptIds(),
       skippedIds: [],
       random: createRng(seed),
+      seed,
     };
   }
 
   private seedWordMischiefContent(): void {
     const prompts = [...WORD_MISCHIEF_GENERIC_PROMPTS, ...WORD_MISCHIEF_TEMPLATES];
+    const refresh = this.db.prepare(`
+      UPDATE content_items SET content_rating = ?, tags_json = ?, payload_json = ?, updated_at = ?
+      WHERE id = ? AND provider = 'playroom' AND (content_rating != ? OR tags_json != ? OR payload_json != ?)
+    `);
+    const now = Date.now();
     for (const prompt of prompts) {
+      const payload = {
+        prompt: prompt.prompt,
+        promptCategory: prompt.category,
+        ...(prompt.format ? { responseFormat: prompt.format } : {}),
+        ...(prompt.answerLength ? { answerLength: prompt.answerLength } : {}),
+        ...(prompt.vocabularyThemes?.length ? { vocabularyThemes: prompt.vocabularyThemes } : {}),
+        ...(prompt.topics?.length ? { topics: prompt.topics } : {}),
+        ...(prompt.source ? { editorialSource: prompt.source } : {}),
+        playtested: prompt.playtested ?? false,
+      };
+      const tagsJson = JSON.stringify(prompt.tags);
+      const payloadJson = JSON.stringify(payload);
+      // Library edits refresh text and metadata; enabled, review, and usage history stay as the operator left them.
+      refresh.run(prompt.contentRating, tagsJson, payloadJson, now, prompt.id, prompt.contentRating, tagsJson, payloadJson);
       insertContentItem(
         this.db,
         {
@@ -403,11 +431,69 @@ export class PlatformServices {
           dedupeHash: `word-mischief:${prompt.id}`,
           reviewStatus: 'approved',
           quizTags: [],
-          payload: { prompt: prompt.prompt, promptCategory: prompt.category },
+          payload,
         },
         'starter-pack',
       );
     }
+    this.retireOldWordMischiefPrompts(new Set(prompts.map((prompt) => prompt.id)));
+  }
+
+  /**
+   * Playroom-provided creative prompts that are no longer in the library are disabled, never deleted,
+   * so usage history survives and operator-written custom prompts are untouched.
+   */
+  private retireOldWordMischiefPrompts(currentIds: Set<string>): void {
+    const rows = this.db.prepare(`
+      SELECT id FROM content_items
+      WHERE content_type = 'creative-writing-prompt' AND provider = 'playroom' AND enabled = 1
+        AND (id LIKE 'wm-%' OR id LIKE 'wm2-%' OR id LIKE 'starter-prompt-%')
+    `).all() as Array<{ id: string }>;
+    const retire = this.db.prepare(`UPDATE content_items SET enabled = 0, updated_at = ? WHERE id = ?`);
+    const now = Date.now();
+    for (const row of rows) {
+      if (!currentIds.has(row.id)) retire.run(now, row.id);
+    }
+  }
+
+  /**
+   * Flags questionable user-created Word Mischief content for the operator. Nothing is edited,
+   * disabled, or deleted here; selection separately treats detected rude words as a rating floor.
+   */
+  wordMischiefReview() {
+    const customPrompts = listCustomPrompts(this.db).map((prompt) => ({
+      id: prompt.id,
+      text: prompt.template,
+      contentRating: prompt.contentRating,
+      tags: prompt.tags,
+      enabled: prompt.enabled,
+      ...auditWordMischiefPrompt({ text: prompt.template, contentRating: prompt.contentRating, tags: prompt.tags }),
+    }));
+    const importedPrompts = listContent(this.db, { contentType: 'creative-writing-prompt', includeFlagged: true })
+      .filter((item) => item.provider !== 'playroom' && typeof item.payload.prompt === 'string')
+      .map((item) => {
+        const text = String(item.payload.prompt);
+        return {
+          id: item.id,
+          text,
+          contentRating: item.contentRating,
+          tags: item.tags,
+          enabled: item.enabled,
+          provider: item.provider,
+          ...auditWordMischiefPrompt({ text, contentRating: item.contentRating, tags: item.tags }),
+        };
+      });
+    const vocabulary = listVocabulary(this.db).map((entry) => ({
+      id: entry.id,
+      term: entry.term,
+      detectedTags: detectPromptTags(entry.term),
+    }));
+    return {
+      flaggedPrompts: [...customPrompts, ...importedPrompts].filter((entry) => entry.issues.length > 0),
+      flaggedVocabulary: vocabulary.filter((entry) => entry.detectedTags.length > 0),
+      checkedPrompts: customPrompts.length + importedPrompts.length,
+      checkedVocabulary: vocabulary.length,
+    };
   }
 
   doodlePromptContext(config: DoodleConfig, players: PublicPlayer[], seed: string) {

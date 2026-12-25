@@ -2,7 +2,7 @@
 
 ## Phase
 
-Phase 7 Lost in Doodle is implemented and awaiting review. Phase 8 Mixed Signals has started: shared types and the round content contract exist, but the game is not registered or playable yet. Shake It! remains playable in solo and multiplayer. Word Mischief supports solo, two-player creative, and competitive play. Beyond Belief supports solo and two-player practice, plus a three-to-twelve-player panel game. Lost in Doodle supports solo creative practice and a three-to-twelve-player party game. Motion detection and trusted HTTPS have not started.
+Phase 7 Lost in Doodle is implemented and awaiting review. Phase 8 Mixed Signals has started: shared types and the round content contract exist, but the game is not registered or playable yet. Shake It! remains playable in solo and multiplayer. Word Mischief supports solo play and voted multiplayer rounds from two players. Beyond Belief supports solo and two-player practice, plus a three-to-twelve-player panel game. Lost in Doodle supports solo creative practice and a three-to-twelve-player party game. Motion detection and trusted HTTPS have not started.
 
 ## Working
 
@@ -37,7 +37,7 @@ Phase 7 Lost in Doodle is implemented and awaiting review. Phase 8 Mixed Signals
 - Operator journey, connection versus network readiness, and one-line household relationships
 - Word Mischief as a playable Party game with original artwork, rules, host configuration, lobby, television presentation, mobile word builder, results, rematch, and return to menu
 - Server-authoritative Word Mischief rounds, private word banks, drafts, anonymous submissions, voting, scoring, pause, skip, reconnect, and manual reveal progression
-- Solo and two-player creative Word Mischief without fabricated votes or scores, and competitive voting from three players
+- Solo Word Mischief without fabricated votes or scores; every multiplayer round ends with a favourite vote (two players may vote for their own answer, and a split is a tie)
 - Original starter library of 126 generic prompts, 52 personalisable templates, and 212 vocabulary items
 - Household, pet, and relationship prompt personalisation with content-profile filtering
 - After Dark can be selected without linking players to adult household profiles
@@ -47,7 +47,9 @@ Phase 7 Lost in Doodle is implemented and awaiting review. Phase 8 Mixed Signals
 - Curated quiz packs, balanced question reservation, durable question history, and answer explanations
 - Word Mischief prompt categories, household personalisation, and reusable grammar connectors
 - Word Mischief phone builder uses a word bank and drag-and-drop canvas
-- Word Mischief phones keep a compact canvas so every private tile is visible; iPads keep a larger canvas
+- Word Mischief builder: no punctuation tiles, an 80–180% word zoom, a scrolling canvas, and a side-by-side landscape layout
+- Word Mischief prompt library rewritten as 207 one-line comic setups (144 generic, 63 household templates) with extra comic vocabulary; old Playroom prompts are disabled, not deleted
+- Household profiles in the production database: Ian, Chris, Andy, Mum, Dad, Grandad, and golden retrievers Tucker, Kizzy, and Eadie, all with personalisation consent; old test profiles removed after a backup
 - Choose Game → Configure → Lobby → Start Game, with Play Now for default settings
 - The television moves from welcome to Choose a Game after the first player joins
 - Operator content review, bulk classification, import and export, and a host flag queue

@@ -21,6 +21,7 @@ import {
 import {
   WordMischiefError,
   WordMischiefMatch,
+  customWordAllowed,
   reservePrompts,
   wordMischiefConfigSchema,
   type PlayerWordMischiefView,
@@ -34,7 +35,9 @@ import {
 } from '@playroom/content';
 import { createToken } from './tokens.js';
 import type { BeliefConfidence, HostCommand, PublicGameplayState, PlayerGameplayView } from '@playroom/shared';
+import { ageEligibilityProblem } from './age-eligibility.js';
 import { PlayroomError } from './errors.js';
+import { householdWordTiles } from './household-words.js';
 import { recordPersonalBest } from './personal-bests.js';
 import type { PlatformServices } from './platform.js';
 import type { SessionManager } from './session.js';
@@ -513,6 +516,13 @@ export class GameDirector {
     }
     const config = wordMischiefConfigSchema.parse(state.gameConfig);
     const context = this.platform.wordMischiefPromptContext(config, participants, `${state.sessionId}:prompts`);
+    const vocabularyPreferences = config.vocabularyProfile === 'match'
+      ? context.preferences
+      : { ...context.preferences, profileId: config.vocabularyProfile };
+    const ageProblem = ageEligibilityProblem(participants, context.profiles, [context.preferences, vocabularyPreferences]);
+    if (ageProblem) {
+      throw new PlayroomError('AGE_RESTRICTED', ageProblem);
+    }
     const reserved = reservePrompts(context, config.roundCount);
     if (reserved.length < config.roundCount) {
       throw new PlayroomError(
@@ -521,9 +531,8 @@ export class GameDirector {
       );
     }
     this.platform.markQuestionsUsed(reserved.map((prompt) => prompt.id));
-    const householdNames = context.profiles
-      .filter((profile) => profile.personalisationConsent)
-      .map((profile) => profile.name);
+    const wordAllowed = (word: string) => customWordAllowed(word, vocabularyPreferences);
+    const householdNames = householdWordTiles(context.profiles).filter(wordAllowed);
     this.mischiefMatch = new WordMischiefMatch(
       config,
       reserved,
@@ -535,8 +544,9 @@ export class GameDirector {
       })),
       {
         preferences: context.preferences,
+        vocabularyPreferences,
         householdNames: config.personalisation === 'on' ? householdNames : [],
-        customVocabulary: context.customVocabulary,
+        customVocabulary: context.customVocabulary.filter(wordAllowed),
         seed: matchContentSeed(state.sessionId, 'mischief', this.testMode),
       },
     );

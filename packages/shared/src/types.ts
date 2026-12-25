@@ -446,7 +446,7 @@ export interface PlayerGameplayView {
   canWrite?: boolean;
   canVote?: boolean;
   voted?: boolean;
-  voteOptions?: Array<{ id: string; text: string }>;
+  voteOptions?: Array<{ id: string; text: string; mine?: boolean }>;
 }
 
 export interface PublicSessionState {
